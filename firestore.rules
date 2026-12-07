@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && get(/databases/$(database)/documents/owners/$(uid)).data.enabled == true;
+    }
+    match /users/{uid}/records/{key} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['group', 'id', 'value', 'rank'])
+        && request.resource.data.group in ['transactions', 'projects', 'goals', 'events', 'investments', 'tasks', 'blocks', 'reminders', 'sessions', 'todos', 'timer', 'preferences']
+        && request.resource.data.id is string
+        && request.resource.data.rank is number
+        && request.resource.data.value is map;
+    }
+    match /users/{uid}/receipts/{operation} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+  }
+}
